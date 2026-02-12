@@ -33,6 +33,39 @@ Then hit:
 
 - `GET http://localhost:8080/ping`
 - `GET http://localhost:8080/users/123`
+- `GET http://localhost:8080/context`
+
+## 1-Minute Demo (Clear Result)
+
+Start app:
+
+```bash
+go run ./examples/fiber-app
+```
+
+Call endpoint with identity headers:
+
+```bash
+curl -H "X-User-ID:u-42" -H "X-Tenant-ID:t-acme" http://localhost:8080/context
+```
+
+Expected response shape:
+
+```json
+{
+  "trace_id": "...",
+  "span_id": "...",
+  "request_id": "...",
+  "user_id": "u-42",
+  "tenant_id": "t-acme"
+}
+```
+
+This proves one request is correlated across:
+- trace (`trace_id`, `span_id`)
+- logs (`obs.L(ctx)` auto inject)
+- request (`request_id`)
+- business identity (`user_id`, `tenant_id`)
 
 ## Basic Usage in Service
 
@@ -50,6 +83,8 @@ app := fiber.New()
 app.Use(obsfiber.Middleware(obsfiber.Config{
     EmitAccessLog:   cfg.EmitAccessLog,
     RequestIDHeader: cfg.RequestIDHeader,
+    UserIDHeader:    cfg.UserIDHeader,
+    TenantIDHeader:  cfg.TenantIDHeader,
 }))
 ```
 
@@ -63,6 +98,12 @@ app.Get("/health", func(c fiber.Ctx) error {
     defer span.End()
     return c.SendStatus(fiber.StatusOK)
 })
+```
+
+Get all correlation IDs from context:
+
+```go
+corr := obs.CorrelationFromContext(ctx)
 ```
 
 ## Environment Variables
@@ -80,6 +121,8 @@ app.Get("/health", func(c fiber.Ctx) error {
 - `LOG_FORMAT` (`json|console`, default: `json`)
 - `OBS_EMIT_ACCESS_LOG` (`true|false`, default: `true`)
 - `OBS_REQUEST_ID_HEADER` (default: `X-Request-ID`)
+- `OBS_USER_ID_HEADER` (default: `X-User-ID`)
+- `OBS_TENANT_ID_HEADER` (default: `X-Tenant-ID`)
 - `OTEL_RESOURCE_ATTRIBUTES` (e.g. `team=payments,tenant=shared`)
 
 ## Backend Selection Strategy

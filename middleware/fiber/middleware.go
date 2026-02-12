@@ -1,14 +1,14 @@
-﻿package obsfiber
+package obsfiber
 
 import (
 	"context"
 	"errors"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
-	"github.com/google/uuid"
 	obs "github.com/64366126/Lib_Test"
 	"github.com/64366126/Lib_Test/semconv"
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	otelcodes "go.opentelemetry.io/otel/codes"
@@ -21,6 +21,8 @@ type Config struct {
 	Tracer             oteltrace.Tracer
 	Propagator         propagation.TextMapPropagator
 	RequestIDHeader    string
+	UserIDHeader       string
+	TenantIDHeader     string
 	EmitAccessLog      bool
 	RouteNameFunc      func(c fiber.Ctx) string
 	RequestIDGenerator func() string
@@ -54,22 +56,41 @@ func Middleware(cfg ...Config) fiber.Handler {
 		fc.Set(c.RequestIDHeader, requestID)
 		ctx = semconv.WithRequestID(ctx, requestID)
 
-		route := routeTemplate(fc)
-		ctx, span := c.Tracer.Start(ctx, c.RouteNameFunc(fc), oteltrace.WithSpanKind(oteltrace.SpanKindServer))
+		userID := fc.Get(c.UserIDHeader)
+		if userID != "" {
+			ctx = semconv.WithUserID(ctx, userID)
+		}
+		tenantID := fc.Get(c.TenantIDHeader)
+		if tenantID != "" {
+			ctx = semconv.WithTenantID(ctx, tenantID)
+		}
+
+		ctx, span := c.Tracer.Start(
+			ctx,
+			"HTTP "+fc.Method()+" "+fc.Path(),
+			oteltrace.WithSpanKind(oteltrace.SpanKindServer),
+		)
 		defer span.End()
 		fc.SetContext(ctx)
 
 		span.SetAttributes(
 			attribute.String(semconv.AttrHTTPMethod, fc.Method()),
-			attribute.String(semconv.AttrHTTPRoute, route),
 			attribute.String(semconv.AttrHTTPTarget, fc.OriginalURL()),
 			attribute.String(semconv.AttrHTTPUserAgent, fc.UserAgent()),
 			attribute.String(semconv.AttrNetPeerIP, fc.IP()),
 			attribute.String(semconv.AttrRequestID, requestID),
 		)
+		if userID != "" {
+			span.SetAttributes(attribute.String(semconv.AttrEnduserID, userID))
+		}
+		if tenantID != "" {
+			span.SetAttributes(attribute.String(semconv.AttrTenantID, tenantID))
+		}
 
 		err := fc.Next()
 		status := fc.Response().StatusCode()
+		route := routeTemplate(fc)
+		span.SetName(c.RouteNameFunc(fc))
 
 		var fe *fiber.Error
 		if errors.As(err, &fe) && fe != nil {
@@ -80,6 +101,7 @@ func Middleware(cfg ...Config) fiber.Handler {
 		}
 
 		span.SetAttributes(
+			attribute.String(semconv.AttrHTTPRoute, route),
 			attribute.Int(semconv.AttrHTTPStatusCode, status),
 			attribute.Int(semconv.AttrHTTPRespSize, len(fc.Response().Body())),
 			attribute.Float64(semconv.AttrRequestDuration, float64(time.Since(start).Milliseconds())),
@@ -98,6 +120,7 @@ func Middleware(cfg ...Config) fiber.Handler {
 			obs.L(ctx).Info(
 				"http request",
 				zap.String("http.method", fc.Method()),
+				zap.String("http.path", fc.Path()),
 				zap.String("http.route", route),
 				zap.Int("http.status_code", status),
 				zap.Duration("latency", time.Since(start)),
@@ -115,6 +138,8 @@ func defaultConfig() Config {
 		Tracer:          obs.Tracer(),
 		Propagator:      otel.GetTextMapPropagator(),
 		RequestIDHeader: "X-Request-ID",
+		UserIDHeader:    "X-User-ID",
+		TenantIDHeader:  "X-Tenant-ID",
 		EmitAccessLog:   true,
 		RouteNameFunc: func(c fiber.Ctx) string {
 			return "HTTP " + c.Method() + " " + routeTemplate(c)
@@ -134,6 +159,12 @@ func mergeConfig(base, override Config) Config {
 	}
 	if override.RequestIDHeader != "" {
 		base.RequestIDHeader = override.RequestIDHeader
+	}
+	if override.UserIDHeader != "" {
+		base.UserIDHeader = override.UserIDHeader
+	}
+	if override.TenantIDHeader != "" {
+		base.TenantIDHeader = override.TenantIDHeader
 	}
 	base.EmitAccessLog = override.EmitAccessLog
 	if override.RouteNameFunc != nil {
@@ -179,4 +210,3 @@ func (h headerCarrier) Keys() []string {
 	}
 	return keys
 }
-

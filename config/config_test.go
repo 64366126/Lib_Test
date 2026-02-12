@@ -16,6 +16,8 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("LOG_FORMAT", "json")
 	t.Setenv("OBS_EMIT_ACCESS_LOG", "false")
 	t.Setenv("OBS_REQUEST_ID_HEADER", "X-Correlation-ID")
+	t.Setenv("OBS_USER_ID_HEADER", "X-User")
+	t.Setenv("OBS_TENANT_ID_HEADER", "X-Tenant")
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "team=payments,tenant=shared")
 
 	cfg, err := LoadFromEnv()
@@ -34,6 +36,12 @@ func TestLoadFromEnv(t *testing.T) {
 	}
 	if cfg.RequestIDHeader != "X-Correlation-ID" {
 		t.Fatalf("unexpected RequestIDHeader: %s", cfg.RequestIDHeader)
+	}
+	if cfg.UserIDHeader != "X-User" {
+		t.Fatalf("unexpected UserIDHeader: %s", cfg.UserIDHeader)
+	}
+	if cfg.TenantIDHeader != "X-Tenant" {
+		t.Fatalf("unexpected TenantIDHeader: %s", cfg.TenantIDHeader)
 	}
 	if got := cfg.ResourceAttributes["team"]; got != "payments" {
 		t.Fatalf("unexpected resource attr team: %s", got)

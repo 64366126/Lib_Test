@@ -18,6 +18,8 @@ const (
 	defaultLogLevel       = "info"
 	defaultLogFormat      = "json"
 	defaultRequestID      = "X-Request-ID"
+	defaultUserIDHeader   = "X-User-ID"
+	defaultTenantIDHeader = "X-Tenant-ID"
 	defaultBackend        = "auto"
 )
 
@@ -42,6 +44,8 @@ type Config struct {
 
 	EmitAccessLog   bool
 	RequestIDHeader string
+	UserIDHeader    string
+	TenantIDHeader  string
 
 	ResourceAttributes map[string]string
 }
@@ -62,6 +66,8 @@ func Default() Config {
 		LogFormat:          defaultLogFormat,
 		EmitAccessLog:      true,
 		RequestIDHeader:    defaultRequestID,
+		UserIDHeader:       defaultUserIDHeader,
+		TenantIDHeader:     defaultTenantIDHeader,
 		ResourceAttributes: map[string]string{},
 	}
 }
@@ -132,6 +138,12 @@ func LoadFromEnv() (Config, error) {
 	if v, ok := os.LookupEnv("OBS_REQUEST_ID_HEADER"); ok {
 		cfg.RequestIDHeader = v
 	}
+	if v, ok := os.LookupEnv("OBS_USER_ID_HEADER"); ok {
+		cfg.UserIDHeader = v
+	}
+	if v, ok := os.LookupEnv("OBS_TENANT_ID_HEADER"); ok {
+		cfg.TenantIDHeader = v
+	}
 
 	resourceAttrs := map[string]string{}
 	if v, ok := os.LookupEnv("OTEL_RESOURCE_ATTRIBUTES"); ok {
@@ -179,6 +191,12 @@ func (c Config) WithDefaults() Config {
 	}
 	if strings.TrimSpace(c.RequestIDHeader) == "" {
 		c.RequestIDHeader = defaultRequestID
+	}
+	if strings.TrimSpace(c.UserIDHeader) == "" {
+		c.UserIDHeader = defaultUserIDHeader
+	}
+	if strings.TrimSpace(c.TenantIDHeader) == "" {
+		c.TenantIDHeader = defaultTenantIDHeader
 	}
 	if c.ResourceAttributes == nil {
 		c.ResourceAttributes = map[string]string{}

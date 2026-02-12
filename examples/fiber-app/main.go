@@ -1,12 +1,12 @@
-﻿package main
+package main
 
 import (
 	"context"
 	"log"
 
-	"github.com/gofiber/fiber/v3"
 	obs "github.com/64366126/Lib_Test"
 	obsfiber "github.com/64366126/Lib_Test/middleware/fiber"
+	"github.com/gofiber/fiber/v3"
 )
 
 func main() {
@@ -37,6 +37,8 @@ func main() {
 	app.Use(obsfiber.Middleware(obsfiber.Config{
 		EmitAccessLog:   cfg.EmitAccessLog,
 		RequestIDHeader: cfg.RequestIDHeader,
+		UserIDHeader:    cfg.UserIDHeader,
+		TenantIDHeader:  cfg.TenantIDHeader,
 	}))
 
 	app.Get("/ping", func(c fiber.Ctx) error {
@@ -59,8 +61,14 @@ func main() {
 		})
 	})
 
+	app.Get("/context", func(c fiber.Ctx) error {
+		ctx := c.Context()
+		corr := obs.CorrelationFromContext(ctx)
+		obs.L(ctx).Info("context snapshot")
+		return c.JSON(corr)
+	})
+
 	if err := app.Listen(":8080"); err != nil {
 		log.Fatal(err)
 	}
 }
-
