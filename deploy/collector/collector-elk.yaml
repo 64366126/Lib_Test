@@ -1,0 +1,40 @@
+extensions:
+  health_check:
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+      http:
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+  batch:
+
+exporters:
+  elasticsearch:
+    endpoints: [${env:ELASTIC_ENDPOINT}]
+    user: ${env:ELASTIC_USER}
+    password: ${env:ELASTIC_PASSWORD}
+    logs_index: otel-logs
+    metrics_index: otel-metrics
+    traces_index: otel-traces
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [elasticsearch]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [elasticsearch]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [elasticsearch]
+

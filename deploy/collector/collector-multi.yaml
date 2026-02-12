@@ -1,0 +1,52 @@
+extensions:
+  health_check:
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+      http:
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+  batch:
+
+exporters:
+  datadog:
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE}
+  elasticsearch:
+    endpoints: [${env:ELASTIC_ENDPOINT}]
+    user: ${env:ELASTIC_USER}
+    password: ${env:ELASTIC_PASSWORD}
+    logs_index: otel-logs
+    metrics_index: otel-metrics
+    traces_index: otel-traces
+  otlp/tempo:
+    endpoint: ${env:TEMPO_OTLP_ENDPOINT}
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: ${env:LOKI_OTLP_ENDPOINT}
+  prometheusremotewrite/mimir:
+    endpoint: ${env:MIMIR_REMOTE_WRITE_ENDPOINT}
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [datadog, elasticsearch, otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [datadog, elasticsearch, prometheusremotewrite/mimir]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [datadog, elasticsearch, otlphttp/loki]
+
