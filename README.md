@@ -93,4 +93,3 @@ Select backend by running the matching collector profile:
 - `deploy/collector/collector-multi.yaml`
 
 This keeps app code vendor-neutral and lets platform team change destination without rebuilding services.
-
